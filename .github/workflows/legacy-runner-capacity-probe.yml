@@ -1,0 +1,22 @@
+name: Legacy runner capacity probe
+on:
+  push:
+    branches: [diagnostics/legacy-runner-capacity]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Check ${{ matrix.runner }} toolchain
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Verify installed Xcode
+        run: |
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild -version
+          /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift --version
+          uname -m

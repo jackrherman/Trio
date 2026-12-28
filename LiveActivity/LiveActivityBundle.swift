@@ -5,5 +5,10 @@ import WidgetKit
     var body: some Widget {
         LiveActivity()
         TrioHomeWidget()
+        #if canImport(AlarmKit)
+            if #available(iOS 26.0, *) {
+                MealTimeReminderWidget()
+            }
+        #endif
     }
 }

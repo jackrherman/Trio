@@ -35,17 +35,20 @@ jobs:
         \  console.log(JSON.stringify({ bundleId, checkedAt: new Date().toISOString(), builds }, null, 2));\n  const expectedGroup\
         \ = 'group.org.nightscout.7QP9Z8BXJW.trio.trio-app-group';\n  const profileChecks = [];\n  for (const identifier of\
         \ [bundleId, `${bundleId}.watchkitapp`, `${bundleId}.watchkitapp.TrioWatchComplication`, `${bundleId}.LiveActivity`])\
-        \ {\n    try {\n      const ids = await read(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=1`);\n\
-        \      if (!ids.data?.[0]) { profileChecks.push({ identifier, error: 'Bundle identifier not found' }); continue; }\n\
-        \      const profiles = await read(`/v1/bundleIds/${encodeURIComponent(ids.data[0].id)}/profiles?limit=100`);\n  \
-        \    const rows = (profiles.data || []).map(profile => {\n        const a = profile.attributes;\n        const content\
-        \ = Buffer.from(a.profileContent || '', 'base64').toString('utf8');\n        const start = content.indexOf('<?xml');\n\
-        \        const end = content.indexOf('</plist>', start);\n        const xml = start >= 0 && end > start ? content.slice(start,\
-        \ end + 8) : '';\n        const groupArray = xml.match(/<key>com\\.apple\\.security\\.application-groups<\\/key>\\\
-        s*<array>([\\s\\S]*?)<\\/array>/)?.[1] || '';\n        const groups = [...groupArray.matchAll(/<string>(.*?)<\\/string>/g)].map(match\
-        \ => match[1]);\n        return { name: a.name, profileType: a.profileType, state: a.profileState, expirationDate:\
-        \ a.expirationDate, entitlementsParsed: !!xml, hasExpectedAppGroup: xml ? groups.includes(expectedGroup) : null, hasTimeSensitiveNotifications:\
-        \ xml ? /<key>com\\.apple\\.developer\\.usernotifications\\.time-sensitive<\\/key>\\s*<true\\s*\\/>/.test(xml) : null\
-        \ };\n      });\n      profileChecks.push({ identifier, profiles: rows });\n    } catch (error) { profileChecks.push({\
-        \ identifier, error: error.message }); }\n  }\n  console.log(JSON.stringify({ profileChecks }, null, 2));\n} catch\
-        \ (error) {\n  console.error(error.message);\n  process.exitCode = 1;\n}\nNODE\n"
+        \ {\n    try {\n      const ids = await read(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=200`);\n\
+        \      const exactId = (ids.data || []).find(item => item.attributes?.identifier === identifier);\n      if (!exactId)\
+        \ { profileChecks.push({ identifier, error: 'Exact bundle identifier not found' }); continue; }\n      const profiles\
+        \ = await read(`/v1/bundleIds/${encodeURIComponent(exactId.id)}/profiles?limit=100`);\n      const rows = (profiles.data\
+        \ || []).map(profile => {\n        const a = profile.attributes;\n        const content = Buffer.from(a.profileContent\
+        \ || '', 'base64').toString('utf8');\n        const start = content.indexOf('<?xml');\n        const end = content.indexOf('</plist>',\
+        \ start);\n        const xml = start >= 0 && end > start ? content.slice(start, end + 8) : '';\n        const groupArray\
+        \ = xml.match(/<key>com\\.apple\\.security\\.application-groups<\\/key>\\s*<array>([\\s\\S]*?)<\\/array>/)?.[1] ||\
+        \ '';\n        const groups = [...groupArray.matchAll(/<string>(.*?)<\\/string>/g)].map(match => match[1]);\n    \
+        \    const applicationIdentifier = xml.match(/<key>application-identifier<\\/key>\\s*<string>(.*?)<\\/string>/)?.[1]\
+        \ || null;\n        return { name: a.name, applicationIdentifier, matchesRequestedIdentifier: applicationIdentifier?.endsWith(`.${identifier}`)\
+        \ || false, profileType: a.profileType, state: a.profileState, expirationDate: a.expirationDate, entitlementsParsed:\
+        \ !!xml, hasExpectedAppGroup: xml ? groups.includes(expectedGroup) : null, hasTimeSensitiveNotifications: xml ? /<key>com\\\
+        .apple\\.developer\\.usernotifications\\.time-sensitive<\\/key>\\s*<true\\s*\\/>/.test(xml) : null };\n      });\n\
+        \      profileChecks.push({ identifier, profiles: rows });\n    } catch (error) { profileChecks.push({ identifier,\
+        \ error: error.message }); }\n  }\n  console.log(JSON.stringify({ profileChecks }, null, 2));\n} catch (error) {\n\
+        \  console.error(error.message);\n  process.exitCode = 1;\n}\nNODE\n"

@@ -50,5 +50,10 @@ jobs:
         \ !!xml, hasExpectedAppGroup: xml ? groups.includes(expectedGroup) : null, hasTimeSensitiveNotifications: xml ? /<key>com\\\
         .apple\\.developer\\.usernotifications\\.time-sensitive<\\/key>\\s*<true\\s*\\/>/.test(xml) : null };\n      });\n\
         \      profileChecks.push({ identifier, profiles: rows });\n    } catch (error) { profileChecks.push({ identifier,\
-        \ error: error.message }); }\n  }\n  console.log(JSON.stringify({ profileChecks }, null, 2));\n} catch (error) {\n\
-        \  console.error(error.message);\n  process.exitCode = 1;\n}\nNODE\n"
+        \ error: error.message }); }\n  }\n  console.log(JSON.stringify({ profileChecks }, null, 2));\n  try {\n    const\
+        \ cloud = await read('/v1/ciProducts?limit=200');\n    const linked = (cloud.data || []).filter(product => product.relationships?.app?.data?.id\
+        \ === app.id || product.attributes?.bundleIdentifier === bundleId);\n    console.log(JSON.stringify({ xcodeCloud:\
+        \ { productsReturned: (cloud.data || []).length, trioProducts: linked.map(product => ({ id: product.id, bundleIdentifier:\
+        \ product.attributes?.bundleIdentifier, productType: product.attributes?.productType })) } }, null, 2));\n  } catch\
+        \ (error) { console.log(JSON.stringify({ xcodeCloud: { error: error.message } })); }\n\n} catch (error) {\n  console.error(error.message);\n\
+        \  process.exitCode = 1;\n}\nNODE\n"

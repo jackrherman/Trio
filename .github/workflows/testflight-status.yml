@@ -1,0 +1,36 @@
+name: Read Trio TestFlight build status
+'on':
+  push:
+    branches:
+    - diagnostics/testflight-status
+permissions: {}
+jobs:
+  status:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+    - name: Read App Store Connect build metadata
+      env:
+        FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+        FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+        FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+      run: "node --input-type=module <<'NODE'\nimport { createPrivateKey, sign } from 'node:crypto';\nconst base = 'https://api.appstoreconnect.apple.com';\n\
+        const bundleId = 'org.nightscout.7QP9Z8BXJW.trio';\nconst enc = value => Buffer.from(JSON.stringify(value)).toString('base64url');\n\
+        async function read(path) {\n  const now = Math.floor(Date.now() / 1000);\n  const header = enc({ alg: 'ES256', kid:\
+        \ process.env.FASTLANE_KEY_ID, typ: 'JWT' });\n  const payload = enc({ iss: process.env.FASTLANE_ISSUER_ID, iat: now\
+        \ - 5, exp: now + 120, aud: 'appstoreconnect-v1' });\n  const content = `${header}.${payload}`;\n  const key = createPrivateKey(process.env.FASTLANE_KEY.replace(/\\\
+        \\n/g, '\\n'));\n  const token = `${content}.${sign('sha256', Buffer.from(content), { key, dsaEncoding: 'ieee-p1363'\
+        \ }).toString('base64url')}`;\n  const response = await fetch(new URL(path, base), { headers: { Authorization: `Bearer\
+        \ ${token}` }, redirect: 'error', signal: AbortSignal.timeout(30000) });\n  const data = await response.json();\n\
+        \  if (!response.ok) throw new Error(`Apple API HTTP ${response.status}: ${(data.errors || []).map(e => e.code).join(',\
+        \ ')}`);\n  return data;\n}\ntry {\n  for (const name of ['FASTLANE_KEY_ID', 'FASTLANE_ISSUER_ID', 'FASTLANE_KEY'])\
+        \ if (!process.env[name]) throw new Error(`Missing ${name}`);\n  const apps = await read(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&limit=1`);\n\
+        \  const app = apps.data?.[0];\n  if (!app) throw new Error('Trio app was not returned for the configured bundle identifier');\n\
+        \  const result = await read(`/v1/builds?filter[app]=${encodeURIComponent(app.id)}&sort=-uploadedDate&limit=20&include=preReleaseVersion`);\n\
+        \  const versions = new Map((result.included || []).map(item => [item.id, item.attributes?.version]));\n  const builds\
+        \ = (result.data || []).map(build => ({ version: versions.get(build.relationships?.preReleaseVersion?.data?.id) ||\
+        \ null, build: build.attributes.version, processingState: build.attributes.processingState, uploadedDate: build.attributes.uploadedDate,\
+        \ expirationDate: build.attributes.expirationDate, expired: build.attributes.expired, validUnexpired: build.attributes.processingState\
+        \ === 'VALID' && !build.attributes.expired && new Date(build.attributes.expirationDate).getTime() > Date.now() }));\n\
+        \  console.log(JSON.stringify({ bundleId, checkedAt: new Date().toISOString(), builds }, null, 2));\n} catch (error)\
+        \ {\n  console.error(error.message);\n  process.exitCode = 1;\n}\nNODE\n"

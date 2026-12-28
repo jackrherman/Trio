@@ -1,0 +1,17 @@
+name: Runner capacity probe
+on:
+  push:
+    branches: [diagnostics/runner-capacity]
+permissions:
+  contents: read
+jobs:
+  intel:
+    name: Check Intel Mac toolchain
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    steps:
+      - name: Verify installed Xcode
+        run: |
+          test -d /Applications/Xcode_26.6.app/Contents/Developer
+          /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -version
+          uname -m
